@@ -19,8 +19,10 @@ const piProvider = { id: provider, name: provider, getModels: () => [descriptor]
   ...openAIResponsesApi() }
 const profiles = new Map([[provider, { piProvider, modelErrors: new Map(), configuredMaxTokens: new Map(), streamIdleTimeoutMs: 30000 }]])
 const adapter = new PiAiAdapter({ profiles: () => profiles, resolveApiKey: async () => 'sk-local-test-only' })
-const saved = {routes:[{provider,revision:'1',audio:true,video:true}],precision:'compact'}
+const saved = {routes:[{provider,model,revision:'1',audio:true,video:true}],precision:'compact'}
 assert.deepEqual(Config({}).routes.get(),[])
+const legacy = Config({routes:[{provider,revision:'old',audio:true,video:false}]}).routes.get()
+assert.deepEqual(legacy,[{provider,model,revision:'old',audio:true,video:false}])
 const config = Config(JSON.parse(JSON.stringify(saved)))
 assert.deepEqual(config.routes.get(),saved.routes)
 assert.equal(config.precision.get(),saved.precision)

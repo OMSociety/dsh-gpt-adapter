@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "GPT Model Adapter",
-    "description": "Enable audio or MP4 input per provider for supported GPT models and adjust audio quality. Both inputs are off by default. Video requests upload the original file to the provider.",
+    "description": "Enable audio and MP4 input for supported OpenAI Responses routes in Models. Off by default. Video requests upload the original file to the provider.",
     "detail": "docs/DETAIL.md"
   }
 }

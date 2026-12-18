@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { account, mediaKind, mediaStream, routeFor } from './transport.js'
+import { MODEL, account, mediaKind, mediaStream, routeFor } from './transport.js'
 import { createVideoCache } from './video.js'
 import { registerTools } from './tools.js'
 
@@ -17,7 +17,7 @@ async function schema() {
   const { default: z } = await load('schemastery', 'index.mjs')
   return z.object({
     routes: z.array(z.object({
-      provider: z.string().required(), revision: z.string().required(),
+      provider: z.string().required(), model: z.string().default(MODEL), revision: z.string().required(),
       audio: z.boolean().default(false), video: z.boolean().default(false),
     })).default([]).volatile(),
     precision: z.union(['compact', 'balanced', 'high']).default('balanced').volatile(),
@@ -77,7 +77,7 @@ export function install(ctx, config, { PiAiAdapter, isAgentLoopRequest, createUs
   ctx.on('loader/volatile-update', () => {
     const next = config.routes.get()
     for (const row of rows) {
-      if (row.video && !next.some(r => r.provider === row.provider && r.video && r.revision === row.revision)) {
+      if (row.video && !next.some(r => r.provider === row.provider && r.model === row.model && r.video && r.revision === row.revision)) {
         void cache.clearProvider(row.provider).then(report)
       }
     }

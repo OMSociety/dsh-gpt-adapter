@@ -1,10 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { encodeAudio } from './audio.js'
 
-const models = {
-  audio: new Set(['gpt-6.3-astra']),
-  video: new Set(['gpt-6.3-astra']),
-}
+export const MODEL = 'gpt-6.3-astra'
 const hash = value => createHash('sha256').update(value).digest('hex')
 export const mediaKind = name => /\.mp4$/i.test(name) ? 'video' : /\.(wav|mp3|m4a|ogg|webm)$/i.test(name) ? 'audio' : undefined
 export const limit = kind => (kind === 'audio' ? 100 : 256) * 1024 ** 2
@@ -19,12 +16,12 @@ export function routeFor(ctx, config, PiAiAdapter, agent) {
   try {
     const { provider, model } = agent.model.current()
     const sessionId = agent.session.id
-    if (!sessionId || !provider || (!models.audio.has(model) && !models.video.has(model))) return
-    const rows = config.routes.get().filter(row => row.provider === provider)
+    if (!sessionId || !provider || model !== MODEL) return
+    const rows = config.routes.get().filter(row => row.provider === provider && (row.model === undefined || row.model === model))
     const [row] = rows
     if (rows.length !== 1 || typeof row.revision !== 'string' || !row.revision.trim()) return
-    const audio = row.audio === true && models.audio.has(model)
-    const video = row.video === true && models.video.has(model)
+    const audio = row.audio === true
+    const video = row.video === true
     if (!audio && !video) return
     const adapter = ctx.llm.adapters.get(provider)?.adapter
     if (!(adapter instanceof PiAiAdapter)) return

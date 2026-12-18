@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "GPT 模型适配器",
-    "description": "为指定提供商的受支持 GPT 模型分别开启音频和 MP4 输入，调整音频精度。默认关闭。使用视频时会向该提供商上传原片。",
+    "description": "在模型设置中为支持的 OpenAI Responses 接入开启音频和 MP4 输入。默认关闭。发送视频会向该提供商上传原片。",
     "detail": "docs/DETAIL.md"
   }
 }

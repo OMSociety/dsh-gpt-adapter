@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="https://raw.githubusercontent.com/CAOGGL/dsh-audio-input/5241d759646cf8bfc82c7d5fb5e5658b48e84ed6/icon.svg" width="80" height="80" alt="GPT 模型适配器 GPT Model Adapter">
+  <img src="./icon.svg" width="80" height="80" alt="GPT 模型适配器 GPT Model Adapter">
   <h1>GPT 模型适配器 GPT Model Adapter</h1>
   <p>在 DSH 中，让当前会话的 GPT 直接听录音、听音乐、看视频。</p>
 
@@ -15,21 +15,20 @@
 
 在 DSH Desktop 插件管理器中从本地安装 `dsh-gpt-adapter-1.0.0.tgz` 并启用。若已启用上游音视频插件，请先停用它。
 
-1. 在「设置 → 模型」选择使用 pi-ai 的 HTTPS Responses 线路，模型 ID 须为 `gpt-6.3-astra`。
-2. 打开「设置 → GPT 模型适配器」，按提供商 ID 找到该线路，打开「音频」或「视频」。设置自动保存，下次请求生效。
+1. 在「设置 → 模型」中保存使用 HTTPS 的 pi-ai 接入，协议选择 OpenAI Responses（`openai-responses`），模型列表中添加 `gpt-6.3-astra`。
+2. 点击提供商的「编辑」，展开 `gpt-6.3-astra`，在「输入类型」中勾选「OpenAI 音视频」。默认关闭，勾选或取消勾选立即保存，编辑器的「取消」不会撤销这项更改。其他协议或未指定协议时不显示该选项。
 3. 在该会话中附加文件并提问，例如「这段录音里有哪些乐器？请按出现顺序说明。」
 
-> **提示**：视频会将 MP4 原片连同自带音轨上传至所选提供商，可能产生费用。仅向可信线路发送媒体。切换线路、地址、账号或更改该行开关后，请重新附加文件。
+> 视频会将 MP4 原片连同自带音轨上传至所选提供商。仅向可信线路发送媒体。切换线路、地址、账号或更改该行开关后，请重新附加文件。
 
 ## 配置项
 
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| 音频 `routes[].audio` | 布尔值 | `false` | 允许该提供商接收转码后的音频。 |
-| 视频 `routes[].video` | 布尔值 | `false` | 允许向该提供商上传 MP4 并由模型观看。 |
+| OpenAI 音视频 | 开关 | 关闭 | 同时开启当前提供商下 `gpt-6.3-astra` 的音频和视频输入，关闭时撤销该授权。 |
 | 音频精度 `precision` | 枚举 | `balanced` | 省流 `compact`、标准 `balanced`、高精度 `high`，对已开启音频的线路生效。 |
 
-默认配置如下。开关按提供商 ID 保存，设置页自动生成授权版本。地址和认证沿用 DSH，无需另填。
+默认配置如下。每条授权记录包含提供商 ID `provider`、模型 ID `model`、音频与视频权限 `audio`、`video` 和自动生成的授权版本 `revision`。单项授权保持原范围，关闭再开启后才会同时授权。开关不改变音频精度。地址和认证沿用 DSH，无需另填。
 
 ```json
 {

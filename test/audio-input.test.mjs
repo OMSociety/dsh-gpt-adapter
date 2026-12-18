@@ -118,7 +118,8 @@ for (const [a,v] of [[false,false],[true,false],[false,true],[true,true]]) {
 
 test('reject aliases, protocols, HTTP, ambiguous routes, secondary calls and untrusted submissions',async t=>{
   for(const variant of [{model:'gpt-6.3-astra-preview'},{model:'other'},{api:'openai-completions'},
-    {base:'http://mock.invalid'},{rows:[]},{rows:[row('A'),row('A')]},{main:false},{principal:{}},{untrusted:true}]){
+    {base:'http://mock.invalid'},{rows:[]},{rows:[{...row('A'),model:'other'}]},
+    {rows:[row('A'),row('A')]},{main:false},{principal:{}},{untrusted:true}]){
     const h=Object.assign(harness(t),variant), m=mixed()
     if(h.principal)m.source.principal=h.principal
     if(h.untrusted)m.source={kind:'tool'}
