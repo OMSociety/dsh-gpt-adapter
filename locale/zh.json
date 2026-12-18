@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "原生音视频输入与精度",
-    "description": "把音频与 MP4 视频作为原生内容交给兼容的 Responses 模型：listen_audio、watch_video、clear_audio、clear_video、manage_video_cache 与可调听音精度。",
+    "title": "GPT 模型适配器",
+    "description": "为指定提供商的受支持 GPT 模型分别开启音频和 MP4 输入，调整音频精度。默认关闭。使用视频时会向该提供商上传原片。",
     "detail": "docs/DETAIL.md"
   }
 }

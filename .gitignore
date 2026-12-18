@@ -5,3 +5,4 @@ node_modules/
 
 # Internal validation log: may contain local session identifiers and is never published.
 docs/VERIFICATION.md
+/HANDOFF.md

@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Native audio & video input and precision",
-    "description": "Native audio and hosted MP4 video understanding for compatible Responses models, with listen_audio, watch_video, media cleanup, precision controls, and session video-upload cache management.",
+    "title": "GPT Model Adapter",
+    "description": "Enable audio or MP4 input per provider for supported GPT models and adjust audio quality. Both inputs are off by default. Video requests upload the original file to the provider.",
     "detail": "docs/DETAIL.md"
   }
 }

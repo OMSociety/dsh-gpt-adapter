@@ -1,18 +1,16 @@
 {
-  "name": "@local/dsh-audio-input",
+  "name": "dsh-gpt-adapter",
   "version": "1.0.0",
-  "private": false,
+  "private": true,
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/CAOGGL/dsh-audio-input.git"
+  "engines": {
+    "dsh": "*"
   },
-  "homepage": "https://github.com/CAOGGL/dsh-audio-input#readme",
-  "description": "Native audio and hosted MP4 video understanding for DeepSeek Harness, with listen_audio, watch_video, media cleanup, and session video-upload cache management.",
+  "description": "Opt in to native audio and hosted MP4 input for supported GPT models on individual DeepSeek Harness providers.",
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "test": "node --test test/audio-input.test.mjs"
+    "test": "node --test test/*.test.mjs"
   },
   "exports": {
     ".": "./index.js",
@@ -24,10 +22,15 @@
   "files": [
     "index.js",
     "client.js",
+    "audio.js",
+    "video.js",
+    "tools.js",
+    "transport.js",
     "cordis.patch.yml",
     "locale/*.json",
-    "docs",
+    "docs/DETAIL.md",
     "icon.svg",
+    "CHANGELOG.md",
     "README.md"
   ],
   "dsh": {
@@ -39,7 +42,8 @@
       "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-client-ui-settings",
-        "@deepseek-ai/dsh-client-locale"
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-api-remotes"
       ]
     }
   }
