@@ -77,20 +77,37 @@ export async function readAttachment(store, ref, signal) {
 }
 
 // DSH replaces a FileBlock one-for-one. Only replace positions proven by the unprojected request.
-function mark(options, files) {
+function mark(options, { files, reads, createUserMessage }) {
   const pending = new Map()
-  const messages = options.messages.map(message => {
+  function marker(ref) {
+    const text = `dsh-media:${randomUUID()}`
+    pending.set(text, ref)
+    return { type: 'text', text }
+  }
+  const messages = []
+  let batch = []
+  for (const [i, message] of options.messages.entries()) {
+    if (message.role === 'tool') {
+      messages.push(message)
+      if (!message.isError && reads.has(message.id)) batch.push(...reads.get(message.id))
+      // Keep parallel tool results together. This message lives only in the adapter request.
+      if (batch.length && options.messages[i + 1]?.role !== 'tool') {
+        messages.push(createUserMessage({ source: { kind: 'dsh-gpt-adapter' }, content: batch.map(marker) }))
+        batch = []
+      }
+      continue
+    }
     const parts = files.get(message.id)
-    if (!parts || message.role !== 'user') return message
+    if (!parts || message.role !== 'user') {
+      messages.push(message)
+      continue
+    }
     const content = message.content.map((block, index) => {
       const ref = parts.get(index)
-      if (!ref || block.type !== 'text') return block
-      const text = `dsh-media:${randomUUID()}`
-      pending.set(text, ref)
-      return { type: 'text', text }
+      return ref && block.type === 'text' ? marker(ref) : block
     })
-    return { ...message, content }
-  })
+    messages.push({ ...message, content })
+  }
   return { messages, pending }
 }
 
@@ -141,9 +158,9 @@ async function inject(body, pending, transport, services) {
 // Work on one prepared snapshot only. pi-ai resolves OAuth lazily; the SDK fetch boundary
 // sees the final destination, auth and JSON *after* any existing onPayload callback.
 export async function* mediaStream(original, options, job, services) {
-  const { route, files, scope, check } = job
+  const { route, scope, check } = job
   const { snapshot } = route
-  const { messages, pending } = mark(options, files)
+  const { messages, pending } = mark(options, job)
   const state = { encode: encodeAudio, ...services, stage: '媒体授权或请求格式已变，请重新附加' }
   const models = Object.create(snapshot.models)
   models.streamSimple = (model, context, opts) => {

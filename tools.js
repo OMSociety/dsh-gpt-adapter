@@ -23,7 +23,7 @@ function checkPath(path, kind) {
   }
 }
 
-export function registerTools(ctx, { routeOf, stateFor, verify, cache, createUserMessage }) {
+export function registerTools(ctx, { routeOf, stateFor, verify, cache }) {
   const definitions = new Map()
   function define(kind, name, description, properties, required, run) {
     const tool = {
@@ -58,6 +58,8 @@ export function registerTools(ctx, { routeOf, stateFor, verify, cache, createUse
       { file_path: { type: 'string', description: `Path to the local ${kind} file, resolved by the filesystem backend.` } }, ['file_path'],
       async ({ file_path: path }, { exec, signal, state, check, authorize }) => {
         checkPath(path, kind)
+        const callId = exec.rootCallId
+        if (!callId) throw new Error('无法关联当前工具调用。')
         const cwd = await ctx.workingDirectory.ensure(exec.agent, signal)
         check()
         const target = await ctx.fs.resolve(path, { cwd, signal })
@@ -77,11 +79,9 @@ export function registerTools(ctx, { routeOf, stateFor, verify, cache, createUse
         if (mediaKind(ref.name) !== kind || ref.bytes !== data.byteLength) throw new Error('附件保存后格式或长度不匹配。')
         await authorize()
         check()
-        const message = createUserMessage({ source: { kind: 'dsh-gpt-adapter' }, content: [{ type: 'file', attachment: ref }] })
-        // Native and PTC both forward deferred messages. Keep the SDK return value free of media and references.
-        exec.deferContext(message)
-        state.files.set(`${message.id}:0`, { kind, ref, id: message.id, index: 0, pending: true })
-        return '已提交到下一步，尚未确认模型收到媒体。'
+        // Nested reads share a root tool result. Keep each reference private to this agent.
+        state.files.set(Symbol(), { kind, ref, callId, pending: true })
+        return `已读取${kind === 'audio' ? '音频' : '视频'}：${win32.basename(path)}`
       })
   }
 

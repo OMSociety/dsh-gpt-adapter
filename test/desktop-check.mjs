@@ -99,23 +99,30 @@ assert.deepEqual(files,['https://mock.invalid/v1/files','https://mock.invalid/v1
 // Start without attachments or user-supplied filenames. Only the tool calls admit these files.
 const disposeReads = await apply(ctx,config)
 try {
-  const pending = []
-  const exec = { agent, signal, deferContext: m => pending.push(m) }
+  const results = [], blocks = []
+  const exec = { agent, signal, deferContext: () => assert.fail('unexpected context injection') }
   const step = messages => listeners['agent/pre-step']({agent,signal,messages,modelSelection:{provider,model}},
     async()=>({kind:'enter',messages}))
   await step([])
   const entries = await fs.listDir(await fs.resolve(import.meta.dirname),signal)
   for (const [name,fixture] of [['read_audio',ref],['read_video',video]]) {
     const file = entries.find(entry => entry.name === fixture.name)
-    await registry.get(name,agent).execute({file_path:file.name},exec)
+    const id = `call_${name}`
+    const args = {file_path:file.name}
+    const tool = registry.get(name,agent)
+    const text = await tool.execute(args,{...exec,callId:id,rootCallId:id})
+    blocks.push({type:'tool-call',id,name,arguments:JSON.stringify(args)})
+    results.push(llm.createToolResultMessage({callId:id,content:tool.output.render(args,text),isError:false}))
   }
-  assert.equal(pending.length,2)
+  const pending = [llm.createAssistantMessage({source:{provider,model},content:blocks}), ...results]
   assert.equal(calls.length,3)
   assert.equal(files.length,2)
   await step(pending)
   const request = llm.markAgentLoopRequest(Object.freeze({provider,model,sessionId,signal,messages:pending}))
   await drain(listeners['llm/stream'](request,()=>runtime.adapterStream(request)))
-  assert.deepEqual(calls.at(-1).input.flatMap(m=>m.content.map(p=>p.type)),['input_audio','input_video_reference'])
+  assert.deepEqual(calls.at(-1).input.flatMap(m=>m.content?.map(p=>p.type) ?? []),['input_audio','input_video_reference'])
+  assert.equal(pending.length,3)
+  assert.ok(results.every(m=>m.content.length===1 && m.content[0].type==='text'))
 } finally { await disposeReads() }
 assert.deepEqual(files.slice(2),files.slice(0,2))
 console.log('Desktop Config + LocalFileSystem + read_audio/read_video + LlmRuntime + pi-ai + Responses + FFmpeg + Files + dispose: OK')

@@ -54,10 +54,10 @@ async function fixture() {
     verify(step) {
       if (step !== state.step || step.route.key !== routeOf(step.agent)?.key || step.signal.aborted) throw new Error('授权已失效')
     },
-    createUserMessage: input => ({ ...input, role: 'user', id: `message-${messages.length}` }),
   })
   const exec = { agent, signal, deferContext: message => messages.push(message) }
-  const run = (name, args, overrides) => registry.get(name).execute(args, { ...exec, ...overrides })
+  let seq = 0
+  const run = (name, args, overrides) => registry.get(name).execute(args, { ...exec, rootCallId: `call-${seq++}`, ...overrides })
   return { registry, agent, session, selected, settings, auth, run, state, calls, messages, ctx, scope, controller }
 }
 
@@ -107,17 +107,15 @@ test('agent-selected files resolve with session cwd and bounded host reads in na
   for (const [kind, name, path, parent] of [['audio', 'read_audio', './tracks/' + audio], ['video', 'read_video', video, { name: 'run_code' }]]) {
     f.calls.length = 0
     const value = await f.run(name, { file_path: path }, { parent })
-    assert.doesNotMatch(value, /sha256|ftyp/)
+    assert.equal(value, kind === 'audio' ? `已读取音频：${audio}` : '已读取视频：demo.mp4')
     const signal = f.controller.signal
     const target = { displayPath: path }
     assert.deepEqual(f.calls, [['ensure', f.agent, signal], ['resolve', path, { cwd: 'D:\\media', signal }],
       ['stat', target, signal], ['read', target, signal, limit(kind)], ['save', parent ? 'demo.mp4' : audio]])
-    const { id, source, content } = f.messages.at(-1)
-    assert.notEqual(source.kind, 'user')
-    assert.equal(content[0].type, 'file')
-    assert.deepEqual(f.state.files.get(`${id}:0`), { kind, ref: content[0].attachment, id, index: 0, pending: true })
+    assert.deepEqual(f.messages, [], 'no extra context injection in the transcript')
+    assert.equal([...f.state.files.values()].at(-1).kind, kind)
   }
-  assert.equal(f.messages.length, 2)
+  assert.equal(f.state.files.size, 2)
 })
 
 test('only local files of the right kind readable under host policy; no fallback', async () => {
@@ -160,10 +158,10 @@ test('context clear only affects matching media, including pending files; reload
   }
   assert.equal(state.files.size, 2)
   await run('clear_audio', { names: ['dir/' + audio.toUpperCase()] })
-  assert.deepEqual([...state.files.keys()], ['message-1:0'])
+  assert.deepEqual([...state.files.values()].map(file => file.kind), ['video'])
   await run('read_audio', { file_path: audio })
   await run('clear_video', { all: true })
-  assert.deepEqual([...state.files.keys()], ['message-2:0'])
+  assert.deepEqual([...state.files.values()].map(file => file.kind), ['audio'])
   assert.ok(!calls.some(([op]) => op === 'clear'))
 })
 

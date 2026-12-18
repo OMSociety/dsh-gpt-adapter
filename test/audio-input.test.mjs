@@ -69,10 +69,17 @@ function harness(t) {
       h.afterRead?.()
     }}}
   const args = [ctx,{routes:{get:()=>h.rows}},{PiAiAdapter,isAgentLoopRequest:()=>h.main,
+    createUserMessage: input => ({...input,role:'user',id:randomUUID()}),
     encode:async ()=>({item:{type:'input_audio',audio_url:'data:audio/mpeg;base64,YQ=='},decodedBytes:123})}]
   const original = PiAiAdapter.prototype.streamWithSnapshot
   h.proto = PiAiAdapter.prototype
-  ctx.workingDirectory = { get: () => 'D:\\media' }
+  ctx.workingDirectory = { ensure: () => 'D:\\media' }
+  ctx.fs = { resolve: name => name, stat: name => ({type:'file',size:name==='a.wav'?audio.length:video.length}),
+    readBytes: name => name === 'a.wav' ? audio : video }
+  ctx.attachments.saveFile = ({name,data}) => attachment(name,data).attachment
+  h.read = (kind, rootCallId) => h.source.get(`read_${kind}`,agent).execute(
+    {file_path:kind === 'audio' ? 'a.wav' : 'v.mp4'},
+    {agent,signal:h.signal,callId:randomUUID(),rootCallId,deferContext:assert.fail})
   h.start = ()=>{h.dispose=install(...args)}
   h.start()
   t.after(async()=>{await h.dispose();assert.equal(PiAiAdapter.prototype.streamWithSnapshot,original)})
@@ -95,6 +102,43 @@ function harness(t) {
   }
   return h
 }
+
+const result = (toolCallId, isError = false) => ({role:'tool',id:randomUUID(),toolCallId,isError,
+  source:{kind:'tool',callId:toolCallId},content:[{type:'text',text:'done'}]})
+
+test('nested reads follow their root result without adding transcript entries', async t => {
+  const h = harness(t)
+  await h.step()
+  await h.read('audio','root')
+  await h.read('video','root')
+  const root = result('root')
+  await h.step(root,result('other'))
+  const body = await h.send()
+  assert.deepEqual(body.input.map(m=>m.role),['tool','tool','user'])
+  assert.deepEqual(media(body).map(p=>p.type),['input_audio','input_video_reference'])
+  assert.deepEqual(root.content,[{type:'text',text:'done'}])
+  await h.step()
+  assert.deepEqual(media(await h.send()).map(p=>p.type),['input_audio'])
+  root.id = randomUUID()
+  await h.step()
+  assert.deepEqual(media(await h.send()),[])
+})
+
+test('missing, failed, duplicate, or rerouted results cannot release tool media', async t => {
+  for (const mode of ['missing','error','duplicate','provider','account']) {
+    const h = harness(t)
+    await h.step()
+    await h.read('video','root')
+    if (mode === 'provider') h.provider = 'B'
+    if (mode === 'account') h.key = 'rotated'
+    const messages = mode === 'missing' ? [] : [result('root',mode === 'error')]
+    if (mode === 'duplicate') messages.push(result('root'))
+    await h.step(...messages)
+    assert.deepEqual(media(await h.send()),[],mode)
+    assert.deepEqual(h.reads,[],mode)
+    assert.deepEqual(h.uploads,[],mode)
+  }
+})
 
 for (const [a,v] of [[false,false],[true,false],[false,true],[true,true]]) {
   test(`mixed attachments: audio=${a}, video=${v}`,async t=>{

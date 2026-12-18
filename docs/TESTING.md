@@ -5,7 +5,7 @@ Windows，DSH Desktop `0.3.0-rc.4`，Node `24.22.3`，pi-ai `1.9.0`，OpenAI SDK
 | 范围 | 结果 |
 | --- | --- |
 | 上游 `5241d75` | `node --test test/audio-input.test.mjs` 通过 23/25，另两项因 PATH 找不到 FFmpeg 失败。 |
-| 当前仓库 | `npm test --offline` 通过 38/38。覆盖提供商与开关组合、非目标模型、历史重放、账号或端点变化、文件权限、模拟嵌套工具、缓存、取消、失败重试及卸载互斥。 |
+| 当前仓库 | `npm test --offline` 通过 40/40。覆盖工具回执缺失、失败、重复、提供商与开关组合、非目标模型、历史重放、账号或端点变化、文件权限、模拟嵌套工具、缓存、取消、失败重试及卸载互斥。 |
 | 本机音频 | 用 `imageio_ffmpeg` 实际编码和解码；检查三档精度、五种格式、长音频降档、20 分钟边界、取消及临时文件回收。 |
 | 桌面协议 | `test/desktop-check.mjs` 通过。真实 LlmRuntime、pi-ai 和 SDK 处理测试 WAV 和 MP4。替换网络发送并检查 JSON、multipart、删除和模拟流结束；启用前和卸载后的普通请求一致。 |
 | 自主读取 | 在没有用户文件名和附件的步骤中，用桌面版 LocalFileSystem 枚举测试目录，分别调用 `read_audio` 和 `read_video`。核对读取字节的摘要、下一步模拟请求里的 `input_audio` 和 `input_video_reference`，以及卸载时的模拟删除。 |

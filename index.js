@@ -156,8 +156,28 @@ export function install(ctx, config, { PiAiAdapter, isAgentLoopRequest, createUs
         files.get(message.id).set(index, file.ref)
       }
     }
-    if (!files.size) return next()
-    const job = { ...step, files, check: () => verify(step) }
+    // Only committed, successful root results can carry reads. Bind once to the
+    // durable message ID so replaying a call ID cannot revive a removed result.
+    const results = new Map()
+    for (const message of options.messages) {
+      if (message.role !== 'tool') continue
+      const id = message.toolCallId
+      results.set(id, results.has(id) || message.isError ? undefined : message.id)
+    }
+    const reads = new Map()
+    for (const [key, file] of step.state.files) {
+      if (!file.callId || file.pending) continue
+      const id = results.get(file.callId)
+      if (!id || (file.id && file.id !== id)) {
+        step.state.files.delete(key)
+        continue
+      }
+      file.id = id
+      if (!reads.has(id)) reads.set(id, [])
+      reads.get(id).push(file.ref)
+    }
+    if (!files.size && !reads.size) return next()
+    const job = { ...step, files, reads, createUserMessage, check: () => verify(step) }
     return (async function* () {
       requests.set(options.signal, job)
       try { yield* next() } finally { requests.delete(options.signal) }
@@ -179,7 +199,7 @@ export function install(ctx, config, { PiAiAdapter, isAgentLoopRequest, createUs
       throw error
     }
   }
-  registerTools(ctx, { routeOf, stateFor, verify, cache, createUserMessage })
+  registerTools(ctx, { routeOf, stateFor, verify, cache })
   proto[upstream] = owner
   proto.streamWithSnapshot = wrapped
   return async () => {
