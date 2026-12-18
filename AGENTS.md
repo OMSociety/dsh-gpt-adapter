@@ -1,6 +1,6 @@
 # GPT 模型适配器
 
-私人 Fork。仅在 `private/gpt-adapter` 分支维护，经用户授权后只推送到私有 `origin`（`OMSociety/dsh-gpt-adapter`）。`upstream` 只读，不公开、不发版、不上架。`v1.0.0` 是上游基线的标签，不代表本分支已发版。保留上游 MIT 署名。
+独立私有仓库。仅在 `main` 分支维护，经用户授权后只推送到私有 `origin`（`OMSociety/dsh-gpt-adapter`）。不公开、不发版、不上架。`v1.0.0` 是上游基线的本地标签，不代表本项目已发版。保留上游 MIT 署名。
 
 ## 接口边界
 
