@@ -8,6 +8,9 @@ import { Config, apply } from '../index.js'
 
 const root = path.dirname(process.env.DSH_INSTALL_DIR)
 const load = name => import(pathToFileURL(path.join(root, name)).href)
+const { Context } = await load('cordis/lib/index.js')
+const { LocalFileSystem } = await load('dsh-fs-local/lib/index.js')
+const fs = new LocalFileSystem(new Context(), LocalFileSystem.Config({}))
 const { PiAiAdapter } = await load('dsh-llm-pi-ai/lib/index.js')
 const llm = await load('dsh-llm/lib/index.js')
 const { openAIResponsesApi } = await load('../@earendil-works/pi-ai/dist/api/openai-responses.lazy.js')
@@ -37,8 +40,17 @@ const agent = { model: { current: () => ({ provider, model }) }, session: { id: 
   isOwnSeq:()=>true, readEvents:async()=>[{type:'agent/inbox/spliced',seq:0,data:{inserted:[message]}}] } }
 const listeners = {}
 const runtime = Object.create(llm.LlmRuntime.prototype)
-const ctx = { llm:runtime, on:(name,fn)=>{listeners[name]=fn}, inject(){}, tools:{include(){}}, logger:{warn:assert.fail},
-  workingDirectory:{get:()=>process.cwd()}, attachments:{async *readFileStream({name}){yield name===ref.name?data:mp4}}, get:()=>undefined }
+let registry
+const ctx = { llm:runtime, on:(name,fn)=>{listeners[name]=fn}, inject(){}, tools:{include(source){registry=source}}, logger:{warn:assert.fail},
+  fs, workingDirectory:{ensure:()=>import.meta.dirname}, attachments:{
+    saveFile({name,data:bytes}) {
+      const expected = name === ref.name ? ref : video
+      assert.equal(name,expected.name)
+      assert.equal('sha256:'+createHash('sha256').update(bytes).digest('hex'),expected.attachmentId)
+      return expected
+    },
+    async *readFileStream({name}){yield name===ref.name?data:mp4},
+  }, get:()=>undefined }
 Object.defineProperties(runtime,{ctx:{value:ctx},adapters:{value:new Map([[provider,{provider:{id:provider},adapter}]])}})
 const calls = []
 const files = []
@@ -83,4 +95,27 @@ assert.equal(calls[1].input[0].content[1].type,'input_audio')
 assert.deepEqual(calls[1].input[0].content[2],{type:'input_video_reference',execution:'server',file_id:'file-mock'})
 assert.deepEqual(calls[1].tools,[{type:'video_read',execution:'server'}])
 assert.deepEqual(files,['https://mock.invalid/v1/files','https://mock.invalid/v1/files/file-mock'])
-console.log('Desktop Config + LlmRuntime + pi-ai + Responses + FFmpeg + Files + dispose: OK')
+
+// Start without attachments or user-supplied filenames. Only the tool calls admit these files.
+const disposeReads = await apply(ctx,config)
+try {
+  const pending = []
+  const exec = { agent, signal, deferContext: m => pending.push(m) }
+  const step = messages => listeners['agent/pre-step']({agent,signal,messages,modelSelection:{provider,model}},
+    async()=>({kind:'enter',messages}))
+  await step([])
+  const entries = await fs.listDir(await fs.resolve(import.meta.dirname),signal)
+  for (const [name,fixture] of [['read_audio',ref],['read_video',video]]) {
+    const file = entries.find(entry => entry.name === fixture.name)
+    await registry.get(name,agent).execute({file_path:file.name},exec)
+  }
+  assert.equal(pending.length,2)
+  assert.equal(calls.length,3)
+  assert.equal(files.length,2)
+  await step(pending)
+  const request = llm.markAgentLoopRequest(Object.freeze({provider,model,sessionId,signal,messages:pending}))
+  await drain(listeners['llm/stream'](request,()=>runtime.adapterStream(request)))
+  assert.deepEqual(calls.at(-1).input.flatMap(m=>m.content.map(p=>p.type)),['input_audio','input_video_reference'])
+} finally { await disposeReads() }
+assert.deepEqual(files.slice(2),files.slice(0,2))
+console.log('Desktop Config + LocalFileSystem + read_audio/read_video + LlmRuntime + pi-ai + Responses + FFmpeg + Files + dispose: OK')

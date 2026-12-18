@@ -46,7 +46,7 @@ async function fixture() {
   const controller = new AbortController()
   const { signal } = controller
   const scope = await account(route, signal)
-  const state = { paths: new Map([[audio, 'D:\\media'], [video, 'D:\\media']]), files: new Map() }
+  const state = { files: new Map() }
   state.step = { route, scope, agent, state, signal }
   states.set(agent, state)
   registerTools(ctx, {
@@ -67,11 +67,18 @@ test('dynamic native and SDK catalog uses the viewing agent and stable definitio
   const names = () => registry.getAll(agent).map(tool => tool.name).sort()
   assert.equal(registry.getAll().length, 5)
   for (const tool of registry.getAll(agent)) assert.equal(registry.get(tool.name, agent), tool)
+  for (const name of ['read_audio', 'read_video']) {
+    const { parameters, description } = registry.get(name, agent)
+    assert.deepEqual(parameters.required, ['file_path'])
+    assert.deepEqual(Object.keys(parameters.properties), ['file_path'])
+    assert.match(description, /^Read .*next model step/)
+    assert.doesNotMatch(JSON.stringify({ parameters, description }), /user-specified|explicitly supplied/i)
+  }
   settings.video = false
-  assert.deepEqual(names(), ['clear_audio', 'listen_audio'])
-  assert.equal(registry.get('watch_video', agent), undefined)
+  assert.deepEqual(names(), ['clear_audio', 'read_audio'])
+  assert.equal(registry.get('read_video', agent), undefined)
   Object.assign(settings, { audio: false, video: true })
-  assert.deepEqual(names(), ['clear_video', 'manage_video_cache', 'watch_video'])
+  assert.deepEqual(names(), ['clear_video', 'manage_video_cache', 'read_video'])
   settings.video = false
   assert.deepEqual(names(), [])
   settings.audio = true
@@ -89,17 +96,17 @@ test('captured handles are not grants: scope, session, switches, credentials, ca
     () => ({ agent: undefined }), f => ({ agent: { ...f.agent } }), () => ({ host: { id: 'remote' } }),
   ]) {
     const f = await fixture()
-    await assert.rejects(f.run('listen_audio', { path: audio }, change(f)))
+    await assert.rejects(f.run('read_audio', { file_path: audio }, change(f)))
     assert.deepEqual(f.calls, [])
     assert.deepEqual(f.messages, [])
   }
 })
 
-test('authorized paths resolve with session cwd, bounded host reads and a single pending attachment in native and PTC calls', async () => {
+test('agent-selected files resolve with session cwd and bounded host reads in native and PTC calls', async () => {
   const f = await fixture()
-  for (const [kind, name, path, parent] of [['audio', 'listen_audio', audio], ['video', 'watch_video', video, { name: 'run_code' }]]) {
+  for (const [kind, name, path, parent] of [['audio', 'read_audio', './tracks/' + audio], ['video', 'read_video', video, { name: 'run_code' }]]) {
     f.calls.length = 0
-    const value = await f.run(name, { path }, { parent })
+    const value = await f.run(name, { file_path: path }, { parent })
     assert.doesNotMatch(value, /sha256|ftyp/)
     const signal = f.controller.signal
     const target = { displayPath: path }
@@ -113,26 +120,22 @@ test('authorized paths resolve with session cwd, bounded host reads and a single
   assert.equal(f.messages.length, 2)
 })
 
-test('path must be explicit, local, exact, right kind, and readable under host policy; no fallback', async () => {
+test('only local files of the right kind readable under host policy; no fallback', async () => {
   const f = await fixture()
-  for (const path of ['https://example.invalid/a.wav', '\\\\server\\share\\a.wav', 'clip:stream.wav']) f.state.paths.set(path, 'D:\\media')
-  for (const path of [...f.state.paths.keys()].slice(1).concat(['a.wav', './' + audio, 'D:\\media\\' + audio])) {
-    await assert.rejects(f.run('listen_audio', { path }), /路径/)
+  for (const path of [undefined, '', video, 'https://example.invalid/a.wav', '\\\\server\\share\\a.wav', 'clip:stream.wav']) {
+    await assert.rejects(f.run('read_audio', { file_path: path }), /路径/)
   }
   assert.deepEqual(f.calls, [])
-  f.state.paths.set(audio, 'D:\\elsewhere')
-  await assert.rejects(f.run('listen_audio', { path: audio }), /工作目录已变/)
-  assert.deepEqual(f.calls.map(([op]) => op), ['ensure'])
-  f.state.paths.set(audio, 'D:\\media')
   f.ctx.fs.readBytes = () => { throw new Error('host denied') }
-  await assert.rejects(f.run('listen_audio', { path: audio }), /host denied/)
+  await assert.rejects(f.run('read_audio', { file_path: audio }), /host denied/)
+  await assert.rejects(f.run('read_video', { file_path: video }), /host denied/)
   f.ctx.fs.stat = () => ({ type: 'file', size: limit('audio') + 1 })
-  await assert.rejects(f.run('listen_audio', { path: audio }), /100 MiB/)
+  await assert.rejects(f.run('read_audio', { file_path: audio }), /100 MiB/)
   f.ctx.fs.stat = () => ({ type: 'directory' })
-  await assert.rejects(f.run('watch_video', { path: video }), /普通文件/)
+  await assert.rejects(f.run('read_video', { file_path: video }), /普通文件/)
   f.ctx.fs.stat = () => ({ type: 'file' })
   f.ctx.fs.readBytes = () => new Uint8Array(12)
-  await assert.rejects(f.run('watch_video', { path: video }), /MP4/)
+  await assert.rejects(f.run('read_video', { file_path: video }), /MP4/)
   assert.equal(f.state.files.size, 0)
   assert.deepEqual(f.messages, [])
 })
@@ -142,7 +145,7 @@ test('route or account changes during I/O prevent context delivery, including PT
     const f = await fixture()
     const save = f.ctx.attachments.saveFile
     f.ctx.attachments.saveFile = input => { invalidate(f); return save(input) }
-    await assert.rejects(f.run('watch_video', { path: video }, { parent: { name: 'run_code' } }))
+    await assert.rejects(f.run('read_video', { file_path: video }, { parent: { name: 'run_code' } }))
     assert.deepEqual(f.messages, [])
     assert.equal(f.state.files.size, 0)
   }
@@ -150,15 +153,15 @@ test('route or account changes during I/O prevent context delivery, including PT
 
 test('context clear only affects matching media, including pending files; reload uses a new identity', async () => {
   const { state, run, calls } = await fixture()
-  await run('listen_audio', { path: audio })
-  await run('watch_video', { path: video })
+  await run('read_audio', { file_path: audio })
+  await run('read_video', { file_path: video })
   for (const args of [{}, { names: [] }, { all: true, names: [audio] }, { all: 'true' }]) {
     await assert.rejects(run('clear_audio', args))
   }
   assert.equal(state.files.size, 2)
   await run('clear_audio', { names: ['dir/' + audio.toUpperCase()] })
   assert.deepEqual([...state.files.keys()], ['message-1:0'])
-  await run('listen_audio', { path: audio })
+  await run('read_audio', { file_path: audio })
   await run('clear_video', { all: true })
   assert.deepEqual([...state.files.keys()], ['message-2:0'])
   assert.ok(!calls.some(([op]) => op === 'clear'))

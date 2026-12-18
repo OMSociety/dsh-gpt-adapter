@@ -84,20 +84,19 @@ export function install(ctx, config, { PiAiAdapter, isAgentLoopRequest, createUs
     rows = next
   })
   function stateFor(agent) {
-    if (!states.has(agent)) states.set(agent, { queue: new Map(), files: new Map(), paths: new Map() })
+    if (!states.has(agent)) states.set(agent, { queue: new Map(), files: new Map() })
     return states.get(agent)
   }
   ctx.on('agent/inbox/inserted', ({ agent, message }) => {
     if (!user(message)) return
-    if (!message.content.some(b => b.type === 'file' && mediaKind(b.attachment.name)
-      || b.type === 'text' && /@|^[A-Za-z]:[\\/]/m.test(b.text))) return
+    if (!message.content.some(b => b.type === 'file' && mediaKind(b.attachment.name))) return
     const route = routeOf(agent)
     if (!route) return
     const { queue } = stateFor(agent)
     if (queue.has(message.id)) return
     const fresh = firstInsertion(agent.session, message, agent.session.seq - 1)
     const scope = Promise.all([fresh, account(route, stop.signal)]).then(([ok, id]) => ok && id).catch(() => false)
-    queue.set(message.id, { route, scope, message, cwd: ctx.workingDirectory.get(agent.session) })
+    queue.set(message.id, { route, scope, message })
   })
   ctx.on('agent/inbox/discarded', ({ agent, message }) => states.get(agent)?.queue.delete(message.id))
   ctx.on('agent/pre-step', async ({ agent, signal, messages, modelSelection }, next) => {
@@ -113,14 +112,10 @@ export function install(ctx, config, { PiAiAdapter, isAgentLoopRequest, createUs
     }
     if (decision.kind !== 'enter' || !selected(route, modelSelection) || !same(route, routeOf(agent))) {
       state.files.clear()
-      state.paths.clear()
       return decision
     }
     const scope = await account(route, signal).catch(() => undefined)
-    if (!scope || scope !== state.scope || !same(route, state.route)) {
-      state.files.clear()
-      state.paths.clear()
-    }
+    if (!scope || scope !== state.scope || !same(route, state.route)) state.files.clear()
     if (!scope) return decision
     const step = { agent, route, scope, signal, state }
     Object.assign(state, { step, scope, route })
@@ -131,15 +126,9 @@ export function install(ctx, config, { PiAiAdapter, isAgentLoopRequest, createUs
     }
     for (const claimed of messages) {
       const grant = grants.get(claimed.id)
-      if (claimed.source.kind === 'user') state.paths.clear()
       if (!grant || !same(grant.route, route) || await grant.scope !== scope
         || !user(claimed) || !decision.messages.some(m => m.id === claimed.id && user(m))) continue
       for (const [index, block] of grant.message.content.entries()) {
-        if (block.type === 'text') {
-          for (const match of block.text.matchAll(/(?:^|\s)@(?:"([^"\r\n]+)"|([^\s"<>]+))|^([A-Za-z]:[\\/][^\r\n]+)$/gm)) {
-            state.paths.set(match[1] ?? match[2] ?? match[3], grant.cwd)
-          }
-        }
         if (block.type !== 'file') continue
         const ref = block.attachment
         const kind = mediaKind(ref.name)

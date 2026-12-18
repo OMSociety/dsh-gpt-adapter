@@ -8,6 +8,7 @@ Windows，DSH Desktop `0.3.0-rc.4`，Node `24.22.3`，pi-ai `1.9.0`，OpenAI SDK
 | 当前仓库 | `npm test --offline` 通过 38/38。覆盖提供商与开关组合、非目标模型、历史重放、账号或端点变化、文件权限、模拟嵌套工具、缓存、取消、失败重试及卸载互斥。 |
 | 本机音频 | 用 `imageio_ffmpeg` 实际编码和解码；检查三档精度、五种格式、长音频降档、20 分钟边界、取消及临时文件回收。 |
 | 桌面协议 | `test/desktop-check.mjs` 通过。真实 LlmRuntime、pi-ai 和 SDK 处理测试 WAV 和 MP4。替换网络发送并检查 JSON、multipart、删除和模拟流结束；启用前和卸载后的普通请求一致。 |
+| 自主读取 | 在没有用户文件名和附件的步骤中，用桌面版 LocalFileSystem 枚举测试目录，分别调用 `read_audio` 和 `read_video`。核对读取字节的摘要、下一步模拟请求里的 `input_audio` 和 `input_video_reference`，以及卸载时的模拟删除。 |
 | 配置 | 模拟提供商卡片与配置快照，检查同名提供商隔离、单项授权、音频精度保留、旧快照冲突和只读状态。在桌面配置 schema 中核实未填模型的既有单项授权不扩大。 |
 | 界面 | 仅显式 `openai-responses`、HTTPS 且模型列表中有唯一目标模型时，在展开的模型行显示复选框。离线 Chromium 使用桌面版 React、ModelRow 和 Checkbox，模拟配置、主题与槽位，检查模型折叠、协议切换、重新挂载、中英文、窄屏、点击和空格键切换。 |
 

@@ -16,10 +16,10 @@ function targets({ names, all = false }) {
   return { names: names.map(name => win32.basename(name).toLowerCase()) }
 }
 
-function checkPath(path, kind, state) {
-  if (typeof path !== 'string' || !state.paths.has(path) || mediaKind(path) !== kind
+function checkPath(path, kind) {
+  if (typeof path !== 'string' || mediaKind(path) !== kind
     || /^[\\/]{2}/.test(path) || /[:\x00-\x1f]/.test(path.replace(/^[a-z]:[\\/]/i, ''))) {
-    throw new Error('请让用户重新附加文件或用 @"路径" 指定对应格式的本地文件，按原文传入路径。')
+    throw new Error('file_path 需要一个受支持的本机媒体文件路径。处理目录时请先列出文件，再逐个读取。')
   }
 }
 
@@ -53,16 +53,13 @@ export function registerTools(ctx, { routeOf, stateFor, verify, cache, createUse
     definitions.set(name, { tool, kind })
   }
 
-  function load(kind, name, format) {
-    define(kind, name, `Queue a user-specified local ${format} for native input to this provider next step. Do not claim to have perceived it yet.`,
-      { path: { type: 'string', description: 'Exact local path explicitly supplied by the user, without @ or quotes.' } }, ['path'],
-      async ({ path }, { exec, signal, state, check, authorize }) => {
-        checkPath(path, kind, state)
+  function load(kind, description) {
+    define(kind, `read_${kind}`, description,
+      { file_path: { type: 'string', description: `Path to the local ${kind} file, resolved by the filesystem backend.` } }, ['file_path'],
+      async ({ file_path: path }, { exec, signal, state, check, authorize }) => {
+        checkPath(path, kind)
         const cwd = await ctx.workingDirectory.ensure(exec.agent, signal)
         check()
-        if (!/^[a-z]:[\\/]/i.test(path) && cwd !== state.paths.get(path)) {
-          throw new Error('工作目录已变，请重新指定文件路径。')
-        }
         const target = await ctx.fs.resolve(path, { cwd, signal })
         const info = await ctx.fs.stat(target, signal)
         const cap = limit(kind)
@@ -80,7 +77,6 @@ export function registerTools(ctx, { routeOf, stateFor, verify, cache, createUse
         if (mediaKind(ref.name) !== kind || ref.bytes !== data.byteLength) throw new Error('附件保存后格式或长度不匹配。')
         await authorize()
         check()
-        checkPath(path, kind, state)
         const message = createUserMessage({ source: { kind: 'dsh-gpt-adapter' }, content: [{ type: 'file', attachment: ref }] })
         // Native and PTC both forward deferred messages. Keep the SDK return value free of media and references.
         exec.deferContext(message)
@@ -89,8 +85,8 @@ export function registerTools(ctx, { routeOf, stateFor, verify, cache, createUse
       })
   }
 
-  load('audio', 'listen_audio', 'WAV/MP3/M4A/OGG/WebM audio (up to 100 MiB)')
-  load('video', 'watch_video', 'MP4 video (up to 256 MiB; uploads the original to the provider)')
+  load('audio', 'Read a WAV/MP3/M4A/OGG/WebM file and provide the audio itself on the next model step. Up to 100 MiB and 20 minutes. Audio is converted automatically.')
+  load('video', 'Read an MP4 file and provide the video itself on the next model step. The original file (up to 256 MiB) is uploaded to the current provider.')
   for (const kind of ['audio', 'video']) {
     define(kind, `clear_${kind}`, `Stop sending selected ${kind} context. Does not delete originals, history, or hosted uploads.`,
       selection, [], (args, { state }) => {
