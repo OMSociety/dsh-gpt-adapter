@@ -3,7 +3,7 @@
   <h1>GPT 模型适配器 GPT Model Adapter</h1>
   <p>在 DSH 中，让当前会话的 GPT 直接听录音、听音乐、看视频。</p>
 
-[![Version](https://img.shields.io/badge/Version-1.0.0-blue)](package.json) [![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.4-4f6bed)](#快速开始) [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE) [![Upstream Stars](https://img.shields.io/github/stars/CAOGGL/dsh-audio-input?label=Upstream%20Stars)](https://github.com/CAOGGL/dsh-audio-input) [![Upstream Issues](https://img.shields.io/github/issues/CAOGGL/dsh-audio-input?label=Upstream%20Issues)](https://github.com/CAOGGL/dsh-audio-input/issues)
+[![Version](https://img.shields.io/badge/Version-1.0.0-blue)](package.json) [![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.4-4f6bed)](#快速开始) [![License: MIT-NA](https://img.shields.io/badge/License-MIT--NA-green)](LICENSE) [![Upstream Stars](https://img.shields.io/github/stars/CAOGGL/dsh-audio-input?label=Upstream%20Stars)](https://github.com/CAOGGL/dsh-audio-input) [![Upstream Issues](https://img.shields.io/github/issues/CAOGGL/dsh-audio-input?label=Upstream%20Issues)](https://github.com/CAOGGL/dsh-audio-input/issues)
 
 [快速开始](#快速开始) • [配置项](#配置项) • [音视频输入](#音视频输入) • [对话工具](#对话工具) • [更新日志](#更新日志) • [许可证与致谢](#许可证与致谢)
 
@@ -75,4 +75,4 @@
 
 ## 许可证与致谢
 
-基于 CAOGGL 的 [DSH Audio Input](https://github.com/CAOGGL/dsh-audio-input/tree/5241d759646cf8bfc82c7d5fb5e5658b48e84ed6)，遵循 [MIT 许可证](LICENSE)。Stars 和 Issues 徽章指向上游项目。
+本项目由 [OMSociety](https://github.com/OMSociety) 维护，原创及修改部分采用 [MIT-NA](LICENSE) 许可。第三方内容按各自许可使用。详见[来源与致谢](NOTICE.md)。

@@ -2,7 +2,7 @@
   "name": "dsh-gpt-adapter",
   "version": "1.0.0",
   "private": true,
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "engines": {
     "dsh": "*"
   },
@@ -31,7 +31,9 @@
     "docs/DETAIL.md",
     "icon.svg",
     "CHANGELOG.md",
-    "README.md"
+    "README.md",
+    "LICENSE",
+    "NOTICE.md"
   ],
   "dsh": {
     "bundle": {
